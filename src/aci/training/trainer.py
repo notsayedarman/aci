@@ -285,7 +285,7 @@ class ACITrainer:
         labels = batch["labels"].to(self.device, non_blocking=True)
         
         # Forward pass with AMP
-        with autocast('cuda', dtype=self.autocast_dtype, enabled=self.use_amp):
+        with autocast(self.device.type, dtype=self.autocast_dtype, enabled=self.use_amp):
             outputs: ACIOutput = self.model(
                 input_ids=input_ids,
                 attention_mask=attention_mask,
@@ -386,7 +386,7 @@ class ACITrainer:
             attention_mask = batch["attention_mask"].to(self.device, non_blocking=True)
             labels = batch["labels"].to(self.device, non_blocking=True)
 
-            with autocast('cuda', dtype=self.autocast_dtype, enabled=self.use_amp):
+            with autocast(self.device.type, dtype=self.autocast_dtype, enabled=self.use_amp):
                 outputs = self.model(
                     input_ids=input_ids,
                     attention_mask=attention_mask,
@@ -432,7 +432,12 @@ class ACITrainer:
     
     def load_checkpoint(self, path: str):
         """Load model checkpoint."""
-        checkpoint = torch.load(path, map_location=self.device)
+        # Register ACIConfig as a safe global for weights_only loading
+        try:
+            torch.serialization.add_safe_globals([ACIConfig])
+        except Exception:
+            pass
+        checkpoint = torch.load(path, map_location=self.device, weights_only=False)
         model_to_load = self.model.module if self.ddp else self.model
         model_to_load.load_state_dict(checkpoint["model"])
         self.optimizer.load_state_dict(checkpoint["optimizer"])
