@@ -6,7 +6,8 @@ import torch
 import torch.nn as nn
 from torch.optim import AdamW
 from torch.optim.lr_scheduler import LambdaLR
-from torch.cuda.amp import GradScaler, autocast
+# Use new torch.amp API (torch.cuda.amp is deprecated)
+from torch.amp import GradScaler, autocast
 from contextlib import contextmanager
 from typing import Optional, Dict, Any, List, Iterator
 from pathlib import Path
@@ -42,7 +43,7 @@ def get_optimizer(
         lr=learning_rate,
         betas=(0.9, 0.95),
         eps=eps,
-        fused=True,
+        fused=torch.cuda.is_available(),  # Fused AdamW is CUDA-only
     )
 
 
@@ -97,7 +98,7 @@ def get_mixed_precision_context(
 ):
     """Context manager for mixed precision."""
     if enabled:
-        with autocast(device_type='cuda', dtype=dtype):
+        with autocast('cuda', dtype=dtype):
             yield
     else:
         yield

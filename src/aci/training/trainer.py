@@ -14,7 +14,8 @@ import torch.nn as nn
 from torch.utils.data import DataLoader
 from torch.optim import AdamW
 from torch.optim.lr_scheduler import LambdaLR
-from torch.cuda.amp import GradScaler, autocast
+# Use new torch.amp API (torch.cuda.amp is deprecated)
+from torch.amp import GradScaler, autocast
 from torch.nn.parallel import DistributedDataParallel as DDP
 
 from ..model import ACIModel, ACIConfig, ACIOutput
@@ -113,7 +114,12 @@ class ACITrainer:
             self.device = torch.device("cpu")
         self.model.to(self.device)
         
-        # DDP setup
+        # Torch compile (PyTorch 2.0+) — must be done BEFORE DDP wrapping
+        # so DDP wraps the compiled model, not the other way around
+        if config.compile_model and hasattr(torch, 'compile'):
+            self.model = torch.compile(self.model, mode="reduce-overhead", fullgraph=False)
+
+        # DDP setup — wraps compiled model if compile was used
         self.ddp = config.ddp
         if self.ddp:
             # After CUDA_VISIBLE_DEVICES is set, each process sees only one GPU at index 0
@@ -124,13 +130,10 @@ class ACITrainer:
                 find_unused_parameters=config.model_config.ddp_find_unused_parameters,
             )
         
-        # Channels last memory format (T4 optimization)
-        if config.channels_last:
-            self.model = self.model.to(memory_format=torch.channels_last)
-        
-        # Torch compile (PyTorch 2.0+)
-        if config.compile_model and hasattr(torch, 'compile'):
-            self.model = torch.compile(self.model)
+        # Channels last memory format - NOT recommended for transformers (NLC format)
+        # Disabled by default. Enable only for CNNs.
+        # if config.channels_last:
+        #     self.model = self.model.to(memory_format=torch.channels_last)
         
         # Optimizer
         self.optimizer = self._create_optimizer()
@@ -138,7 +141,12 @@ class ACITrainer:
         
         # Mixed precision
         self.use_amp = config.bf16 or config.fp16
-        self.scaler = GradScaler(enabled=config.fp16)
+        # GradScaler only needed for fp16; bf16 doesn't need scaling
+        # Note: GradScaler(device=...) keyword, not positional (positional = enabled)
+        if config.fp16:
+            self.scaler = GradScaler(device='cuda')
+        else:
+            self.scaler = None
         self.autocast_dtype = torch.bfloat16 if config.bf16 else torch.float16
         
         # Gradient accumulation
@@ -192,7 +200,7 @@ class ACITrainer:
             lr=self.config.learning_rate,
             betas=(self.config.beta1, self.config.beta2),
             eps=self.config.eps,
-            fused=True,  # Fused AdamW for CUDA
+            fused=torch.cuda.is_available(),  # Fused AdamW is CUDA-only
         )
     
     def _create_scheduler(self) -> LambdaLR:
@@ -277,7 +285,7 @@ class ACITrainer:
         labels = batch["labels"].to(self.device, non_blocking=True)
         
         # Forward pass with AMP
-        with autocast(device_type='cuda', dtype=self.autocast_dtype, enabled=self.use_amp):
+        with autocast('cuda', dtype=self.autocast_dtype, enabled=self.use_amp):
             outputs: ACIOutput = self.model(
                 input_ids=input_ids,
                 attention_mask=attention_mask,
@@ -290,7 +298,7 @@ class ACITrainer:
         loss = loss / self.accum_steps
         
         # Backward
-        if self.use_amp:
+        if self.scaler is not None:
             self.scaler.scale(loss).backward()
         else:
             loss.backward()
@@ -337,7 +345,8 @@ class ACITrainer:
         """Perform optimizer step with gradient clipping."""
         metrics = {}
         
-        if self.use_amp:
+        if self.scaler is not None:
+            # fp16 with gradient scaling
             self.scaler.unscale_(self.optimizer)
             grad_norm = torch.nn.utils.clip_grad_norm_(
                 self.model.parameters(), self.max_grad_norm
@@ -345,6 +354,7 @@ class ACITrainer:
             self.scaler.step(self.optimizer)
             self.scaler.update()
         else:
+            # bf16 or fp32 without gradient scaling
             grad_norm = torch.nn.utils.clip_grad_norm_(
                 self.model.parameters(), self.max_grad_norm
             )
@@ -377,7 +387,7 @@ class ACITrainer:
             attention_mask = batch["attention_mask"].to(self.device, non_blocking=True)
             labels = batch["labels"].to(self.device, non_blocking=True)
             
-            with autocast(device_type='cuda', dtype=self.autocast_dtype, enabled=self.use_amp):
+            with autocast('cuda', dtype=self.autocast_dtype, enabled=self.use_amp):
                 outputs = self.model(
                     input_ids=input_ids,
                     attention_mask=attention_mask,
