@@ -69,10 +69,10 @@ class ACIModel(nn.Module):
         super().__init__()
         self.config = config
 
-        # Transformer backbone
+        # Transformer backbone — processes input embeddings through self-attention + FFN layers
         self.transformer = ACITransformer(config)
 
-        # Cognitive modules (all neural, all inside forward pass)
+        # Cognitive modules — all neural subnetworks inside the forward pass, no external agent/harness
         modules = create_cognitive_modules(config)
         self.working_memory = modules["working_memory"]
         self.persistent_memory = modules["persistent_memory"]
@@ -147,19 +147,19 @@ class ACIModel(nn.Module):
         B, L = input_ids.shape
         device = input_ids.device
 
-        # Compute past length if using cache
+        # Compute past length if using cache — needed to offset position indices for cached tokens
         past_len = 0
         if past_key_values is not None and len(past_key_values) > 0:
             past_len = past_key_values[0][0].shape[2]
 
-        # Attention mask with cache support
+        # Build attention mask: padding positions masked, future positions masked via causal mask
         if attention_mask is None:
             attention_mask = torch.ones(B, L + past_len, device=device)
         elif attention_mask.shape[1] < L + past_len:
             pad = torch.ones(B, L + past_len - attention_mask.shape[1], device=device)
             attention_mask = torch.cat([pad, attention_mask], dim=1)
 
-        # Causal mask
+        # Causal mask: prevents attention to future tokens (autoregressive property)
         causal_mask = torch.triu(
             torch.ones(L, L + past_len, device=device, dtype=torch.bool),
             diagonal=1 + past_len,
@@ -168,7 +168,7 @@ class ACIModel(nn.Module):
         attention_mask = attention_mask.to(torch.float32)
         attention_mask = (1.0 - attention_mask) * -10000.0
 
-        # Transformer forward
+        # Transformer forward — produces hidden states and optional cached key/values
         hidden_states, presents = self.transformer(
             input_ids=input_ids,
             attention_mask=attention_mask,
@@ -176,47 +176,47 @@ class ACIModel(nn.Module):
             use_cache=use_cache,
         )
 
-        # Cognitive modules — all neural, all inside forward pass
+        # Run all 6 cognitive modules over transformer output — each modifies hidden state in sequence
         last_hidden = hidden_states[:, -1:]
 
-        # Working memory
+        # Working memory — bounded recency-ordered buffer with gated read/write
         wm_out, new_wm = self.working_memory(hidden_states, working_memory)
 
-        # Persistent memory
+        # Persistent memory — associative key-value store with cosine-similarity retrieval
         pm_out = self.persistent_memory(hidden_states)
 
-        # Project working memory to hidden size
+        # Project working memory output to hidden dimension for residual combination
         wm_projected = self.wm_to_hidden(new_wm)
 
-        # Reasoning over memories
+        # Reasoning — iterative attention over memory with Adaptive Computation Time halting
         reasoned, halt_probs = self.reasoning(
             last_hidden,
             wm_projected,
             pm_out.unsqueeze(1) if pm_out.dim() == 2 else pm_out,
         )
 
-        # Planning
+        # Planning — autoregressive action sequence with value estimation
         plan_logits, plan_values, plan_states, planning_loss = self.planning(
             reasoned,
             targets=planning_targets,
         )
 
-        # Metacognition
+        # Metacognition — confidence calibration, uncertainty estimation, error detection
         meta = self.metacognition(reasoned, hidden_states, metacognition_targets)
 
-        # Generation
+        # Generation — hypothesis generation with novelty scoring
         gen = self.generation(reasoned, targets=generation_targets)
 
-        # Output logits (standard LM head)
+        # Output logits: standard LM head over all positions, JSON head over last position only
         full_logits = self.lm_head(hidden_states)
         reasoned_logits = self.json_head(reasoned)
 
-        # Losses
+        # Accumulate losses: main LM loss + cognitive module losses (planning, metacognition, generation, halt)
         loss = None
         cognitive_losses = {}
 
         if labels is not None:
-            # Main LM loss
+            # Main LM loss: predict next token at each position
             shift_logits = full_logits[:, :-1].contiguous()
             shift_labels = labels[:, 1:].contiguous()
             loss = F.cross_entropy(
@@ -237,22 +237,22 @@ class ACIModel(nn.Module):
                     cognitive_losses["cognitive_lm"] = cognitive_loss
                     loss = loss + self.config.cognitive_loss_weight * cognitive_loss if loss else cognitive_loss
 
-        # Planning loss
+        # Planning loss — trains action planning with value estimation
         if planning_loss is not None:
             cognitive_losses["planning"] = planning_loss
             loss = loss + self.config.planning_loss_weight * planning_loss if loss else planning_loss
 
-        # Metacognition calibration loss
+        # Metacognition calibration loss — trains confidence to match actual accuracy
         if meta.get("calibration_loss") is not None:
             cognitive_losses["metacognition_cal"] = meta["calibration_loss"]
             loss = loss + self.config.confidence_loss_weight * meta["calibration_loss"] if loss else meta["calibration_loss"]
 
-        # Generation hypothesis loss
+        # Generation hypothesis loss — trains hypothesis novelty scoring
         if gen.get("hypothesis_loss") is not None:
             cognitive_losses["generation"] = gen["hypothesis_loss"]
             loss = loss + self.config.generation_loss_weight * gen["hypothesis_loss"] if loss else gen["hypothesis_loss"]
 
-        # Halt loss (encourage early halting)
+        # Halt loss — encourages early halting to avoid unnecessary reasoning steps
         if halt_probs is not None:
             halt_loss = halt_probs.mean() * self.config.halt_loss_weight
             cognitive_losses["halt"] = halt_loss

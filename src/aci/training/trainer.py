@@ -130,11 +130,6 @@ class ACITrainer:
                 find_unused_parameters=config.model_config.ddp_find_unused_parameters,
             )
         
-        # Channels last memory format - NOT recommended for transformers (NLC format)
-        # Disabled by default. Enable only for CNNs.
-        # if config.channels_last:
-        #     self.model = self.model.to(memory_format=torch.channels_last)
-        
         # Optimizer
         self.optimizer = self._create_optimizer()
         self.scheduler = self._create_scheduler()
