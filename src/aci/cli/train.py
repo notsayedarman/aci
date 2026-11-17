@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""
+ACI Next v2 — Curriculum Training Script.
+
+Trains through all 5 curriculum stages in order:
+1. Micro comprehension (1-5 lines)
+2. Structure understanding
+3. Combined reasoning
+4. Cognitive integration
+5. Integrated autonomy
+
+Downloads datasets, processes them, and trains stage by stage.
+"""
+import argparse
+import sys
+
+import torch
+from aci.model import ACIModel, ACIConfig, get_config, get_t4_config
+from aci.training import create_curriculum_trainer
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(description="ACI Next v2 Curriculum Training")
+    parser.add_argument(
+        "--preset", type=str, default="t4",
+        choices=["tiny", "small", "base", "medium", "large", "moe_small", "moe_base", "t4"],
+        help="Model preset configuration",
+    )
+    parser.add_argument(
+        "--config", type=str, default=None,
+        help="Path to custom config JSON",
+    )
+    parser.add_argument(
+        "--curriculum", type=str, default="configs/curriculum.json",
+        help="Path to curriculum JSON",
+    )
+    parser.add_argument(
+        "--start-stage", type=int, default=1, choices=[1, 2, 3, 4, 5],
+        help="Starting curriculum stage (for resume)",
+    )
+    parser.add_argument(
+        "--device", type=str, default="cuda",
+        help="Device (cuda/cpu)",
+    )
+    parser.add_argument(
+        "--tokenizer", type=str, default="gpt2",
+        help="Tokenizer name",
+    )
+    return parser.parse_args()
+
+
+def main():
+    args = parse_args()
+
+    # Load model config
+    if args.config:
+        import json
+        with open(args.config, "r") as f:
+            config_dict = json.load(f)
+        model_config = ACIConfig(**config_dict)
+    elif args.preset == "t4":
+        model_config = get_t4_config()
+    else:
+        model_config = get_config(args.preset)
+
+    model_config.device = args.device
+    model_config.curriculum_stage = args.start_stage
+
+    model_config.print_config()
+
+    # Create model
+    print("\nInitializing model...")
+    model = ACIModel(model_config)
+    print(f"Model parameters: {model.get_num_params() / 1e6:.2f}M")
+
+    # Create curriculum trainer
+    trainer = create_curriculum_trainer(
+        model=model,
+        config=model_config,
+        curriculum_path=args.curriculum,
+    )
+
+    # Run curriculum
+    trainer.run()
+
+
+if __name__ == "__main__":
+    main()

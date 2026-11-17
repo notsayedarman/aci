@@ -1,0 +1,75 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aci"
+version = "1.0.0"
+description = "Artificial Cognitive Intelligence - A modular cognitive architecture language model with integrated neural cognitive modules"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "ACI Team", email = "aci@example.com"}]
+keywords = ["ai", "cognitive-architecture", "transformer", "llm", "machine-learning", "pytorch", "reasoning", "memory", "planning", "metacognition"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+]
+
+dependencies = [
+    "torch>=2.1.0",
+    "transformers>=4.36.0",
+    "accelerate>=0.25.0",
+    "datasets>=2.16.0",
+    "tokenizers>=0.15.0",
+    "pyarrow>=14.0.0",
+    "tqdm>=4.66.0",
+    "numpy>=1.24.0",
+    "PyYAML>=6.0",
+    "safetensors>=0.4.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "pytest-cov>=4.0",
+    "black>=23.0",
+    "isort>=5.12",
+    "flake8>=6.0",
+    "mypy>=1.0",
+    "pre-commit>=3.0",
+]
+wandb = ["wandb>=0.16"]
+flash-attn = ["flash-attn>=2.0"]
+deepspeed = ["deepspeed>=0.10"]
+
+[project.scripts]
+aci-train = "aci.cli.train:main"
+aci-infer = "aci.cli.infer:main"
+aci-download = "aci.cli.download:main"
+aci-export = "aci.cli.export:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["aci*"]
+
+[tool.setuptools.package-data]
+aci = ["*.md", "*.json"]
+
+[tool.black]
+line-length = 100
+target-version = ['py310']
+
+[tool.isort]
+profile = "black"
+line_length = 100

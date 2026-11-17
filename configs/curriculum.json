@@ -1,0 +1,116 @@
+{
+  "version": "2.0",
+  "description": "Curriculum learning stages for ACI Next — understand 1-5 lines first, then structure, then combine.",
+  "stages": [
+    {
+      "stage": 1,
+      "name": "micro_comprehension",
+      "description": "Understand 1-5 lines of text: syntax, grammar, simple QA, short instructions.",
+      "max_sequence_length": 512,
+      "datasets": [
+        "openassistant/oasst1",
+        "stingning/ultrachat",
+        "google-research/goemotions"
+      ],
+      "task_types": ["simple_qa", "instruction_following", "emotion_classification"],
+      "steps": 25000,
+      "batch_size": 8,
+      "learning_rate": 3e-4,
+      "cognitive_focus": ["information_processing", "working_memory"],
+      "json_output_required": false,
+      "min_lines": 1,
+      "max_lines": 5
+    },
+    {
+      "stage": 2,
+      "name": "structure_understanding",
+      "description": "Understand entire document/code structure: paragraphs, files, multi-turn conversations, code files.",
+      "max_sequence_length": 2048,
+      "datasets": [
+        "stingning/ultrachat",
+        "OpenAssistant/oasst1",
+        "allenai/ai2_arc",
+        "garage-bAInd/Open-Platypus"
+      ],
+      "task_types": ["multi_turn_conversation", "document_qa", "code_comprehension", "multiple_choice"],
+      "steps": 50000,
+      "batch_size": 4,
+      "learning_rate": 2e-4,
+      "cognitive_focus": ["information_processing", "persistent_memory", "reasoning"],
+      "json_output_required": false,
+      "min_lines": 6,
+      "max_lines": 200
+    },
+    {
+      "stage": 3,
+      "name": "combined_reasoning",
+      "description": "Multi-hop reasoning, math, logic, science, code generation — combine multiple facts/steps.",
+      "max_sequence_length": 4096,
+      "datasets": [
+        "openai/gsm8k",
+        "allenai/ai2_arc",
+        "WizardLM/WizardLM_evol_instruct_70k",
+        "WizardLM/WizardLM_evol_instruct_V2_196k",
+        "sahil2801/CodeAlpaca-20k"
+      ],
+      "task_types": ["math_reasoning", "science_reasoning", "logic", "code_generation", "complex_instruction"],
+      "steps": 75000,
+      "batch_size": 2,
+      "learning_rate": 1e-4,
+      "cognitive_focus": ["reasoning", "planning", "generation"],
+      "json_output_required": true,
+      "min_lines": 1,
+      "max_lines": 500
+    },
+    {
+      "stage": 4,
+      "name": "cognitive_integration",
+      "description": "Full cognitive integration: memory, planning, metacognition, self-correction, hypothesis generation.",
+      "max_sequence_length": 4096,
+      "datasets": [
+        "databricks/databricks-dolly-15k",
+        "stingning/ultrachat",
+        "deepmind/narrativeqa",
+        "bigfive_personalities",
+        "goemotions"
+      ],
+      "task_types": ["metacognition", "memory_qa", "planning", "self_correction", "personality_conditioned"],
+      "steps": 50000,
+      "batch_size": 2,
+      "learning_rate": 5e-5,
+      "cognitive_focus": ["metacognition", "persistent_memory", "planning", "generation"],
+      "json_output_required": true,
+      "min_lines": 1,
+      "max_lines": 500
+    },
+    {
+      "stage": 5,
+      "name": "integrated_autonomy",
+      "description": "Internal autonomy: self-directed reasoning, planning, and self-correction using only internal cognitive modules. No external tools or skills.",
+      "max_sequence_length": 4096,
+      "datasets": [
+        "databricks/databricks-dolly-15k",
+        "stingning/ultrachat",
+        "deepmind/narrativeqa"
+      ],
+      "task_types": ["self_correction", "planning", "reasoning", "autonomous_inference"],
+      "steps": 50000,
+      "batch_size": 2,
+      "learning_rate": 3e-5,
+      "cognitive_focus": ["planning", "metacognition", "reasoning"],
+      "json_output_required": true,
+      "min_lines": 1,
+      "max_lines": 500
+    }
+  ],
+  "progression_rules": {
+    "advance_on_eval_loss_drop": 0.05,
+    "min_steps_per_stage": 10000,
+    "replay_previous_stage_ratio": 0.1
+  },
+  "output_contract": {
+    "required_fields": ["thought", "reasoning_trace", "confidence", "uncertainty", "actions", "skills_used", "output", "next_step", "halt"],
+    "stage_1_required": ["thought", "output", "halt"],
+    "stage_3_plus_required": ["thought", "reasoning_trace", "confidence", "uncertainty", "actions", "skills_used", "output", "next_step", "halt"]
+  }
+}
