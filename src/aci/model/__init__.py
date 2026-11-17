@@ -1,7 +1,7 @@
 """
 ACI Next v2 - Model Architecture
 """
-from .config import ACIConfig, get_config, get_t4_config
+from .config import ACIConfig, get_config, get_t4_config, has_tpu, get_tpu_devices
 from .transformer import ACITransformer, ACITransformerBlock, RMSNorm
 from .modules import (
     WorkingMemory,
@@ -18,6 +18,8 @@ __all__ = [
     "ACIConfig",
     "get_config",
     "get_t4_config",
+    "has_tpu",
+    "get_tpu_devices",
     "ACITransformer",
     "ACITransformerBlock",
     "RMSNorm",

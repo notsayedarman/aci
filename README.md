@@ -103,6 +103,7 @@ python -m aci.cli.train --help
 | **Jupyter Notebook/Lab** | `pip install .` then `PYTHONPATH=src jupyter lab` |
 | **VS Code** | `pip install .`, select Python interpreter, use integrated terminal |
 | **Servers / Cloud** | `pip install .`, use `torchrun` for multi-GPU DDP |
+| **Google Cloud TPU** | `pip install torch_xla[tpu]`, then `aci-train --preset tpu_v4 --device tpu` |
 
 ---
 
@@ -266,6 +267,11 @@ sha256sum -c dist/checksums/SHA256SUMS
 | `t4` | ~125M | 12 | 768 | 12 (4 KV) | T4 GPU (16GB VRAM) |
 | `moe_small` | ~25M | 12 | 512 | 8 | MoE testing |
 | `moe_base` | ~125M | 16 | 768 | 12 | MoE production |
+| `huge` | ~1B+ | 32 | 2048 | 32 | Maximum scale (128GB) |
+| `tpu_v2` | ~125M | 12 | 768 | 12 | TPU v2-8 (64GB HBM/core) |
+| `tpu_v3` | ~350M | 16 | 1024 | 16 | TPU v3-8 (32GB HBM/core) |
+| `tpu_v4` | ~1B | 24 | 1536 | 24 | TPU v4-4 (32GB HBM/core) |
+| `tpu_v5e` | ~125M | 12 | 768 | 12 | TPU v5e (16GB HBM/core) |
 
 ### Custom Configuration
 

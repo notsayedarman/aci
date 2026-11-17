@@ -104,7 +104,12 @@ class ACITrainer:
         self.test_loader = test_dataloader
         
         # Device setup
-        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        if config.device:
+            self.device = torch.device(config.device)
+        elif torch.cuda.is_available():
+            self.device = torch.device("cuda")
+        else:
+            self.device = torch.device("cpu")
         self.model.to(self.device)
         
         # DDP setup

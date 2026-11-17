@@ -239,16 +239,47 @@ class ACIConfig:
         print("=" * 70)
 
 
+def has_tpu() -> bool:
+    """Check if TPU is available via torch_xla."""
+    try:
+        import torch_xla  # noqa: F401
+        import torch_xla.core.xla_model as xm  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+def get_tpu_devices() -> list:
+    """Get list of available TPU devices."""
+    if not has_tpu():
+        return []
+    import torch_xla.core.xla_model as xm
+    return [f"xla:{i}" for i in range(xm.xrt_world_size())]
+
+
 def get_config(preset: str = "base") -> ACIConfig:
     """Get a preset configuration.
 
-    VRAM tiers:
+    VRAM tiers (GPU):
         tiny:    2 GB VRAM   (testing, CI)
         small:   4-8 GB VRAM (development)
         base:    8-16 GB VRAM (T4, production)
         medium:  16-32 GB VRAM (large scale)
         large:   32-64 GB VRAM (research)
         huge:    64-128 GB VRAM (maximum)
+
+    TPU tiers:
+        tpu_v2:   TPU v2-8, 8 cores, 64GB HBM per core
+        tpu_v3:   TPU v3-8, 8 cores, 32GB HBM per core
+        tpu_v4:   TPU v4-4, 4 cores, 32GB HBM per core
+        tpu_v5e:  TPU v5e, 4/16 cores, 16GB HBM per core
+
+    MoE tiers:
+        moe_small: 8 experts, 2 per token
+        moe_base:  16 experts, 2 per token
+
+    Other:
+        t4: NVIDIA T4 optimized (16GB VRAM)
     """
 
     if preset == "tiny":
@@ -353,6 +384,65 @@ def get_config(preset: str = "base") -> ACIConfig:
             bf16=True, gradient_checkpointing=True, use_flash_attention=True,
             use_moe=False, max_seq_length=2048,
             vram_gb=16,
+        )
+
+    # ============================================================
+    # TPU Presets
+    # ============================================================
+    elif preset == "tpu_v2":
+        return ACIConfig(
+            vocab_size=32000, hidden_size=768, num_layers=12, num_heads=12,
+            intermediate_size=3072, max_position_embeddings=4096,
+            working_memory_slots=8, working_memory_dim=256,
+            persistent_memory_size=2048, persistent_memory_dim=256,
+            reasoning_depth=4, planning_horizon=8,
+            batch_size=8, gradient_accumulation_steps=4,
+            max_steps=100000, learning_rate=3e-4,
+            bf16=True, gradient_checkpointing=True,
+            use_moe=False, max_seq_length=2048,
+            vram_gb=0,  # TPU uses HBM, not VRAM
+        )
+
+    elif preset == "tpu_v3":
+        return ACIConfig(
+            vocab_size=32000, hidden_size=1024, num_layers=16, num_heads=16,
+            intermediate_size=4096, max_position_embeddings=8192,
+            working_memory_slots=12, working_memory_dim=512,
+            persistent_memory_size=4096, persistent_memory_dim=512,
+            reasoning_depth=6, planning_horizon=10,
+            batch_size=4, gradient_accumulation_steps=8,
+            max_steps=200000, learning_rate=2e-4,
+            bf16=True, gradient_checkpointing=True,
+            use_moe=False, max_seq_length=4096,
+            vram_gb=0,
+        )
+
+    elif preset == "tpu_v4":
+        return ACIConfig(
+            vocab_size=64000, hidden_size=1536, num_layers=24, num_heads=24,
+            intermediate_size=6144, max_position_embeddings=16384,
+            working_memory_slots=16, working_memory_dim=512,
+            persistent_memory_size=8192, persistent_memory_dim=512,
+            reasoning_depth=8, planning_horizon=12,
+            batch_size=2, gradient_accumulation_steps=16,
+            max_steps=500000, learning_rate=1.5e-4,
+            bf16=True, gradient_checkpointing=True,
+            use_moe=False, max_seq_length=8192,
+            vram_gb=0,
+        )
+
+    elif preset == "tpu_v5e":
+        return ACIConfig(
+            vocab_size=32000, hidden_size=768, num_layers=12, num_heads=12,
+            intermediate_size=3072, max_position_embeddings=4096,
+            working_memory_slots=8, working_memory_dim=256,
+            persistent_memory_size=2048, persistent_memory_dim=256,
+            reasoning_depth=4, planning_horizon=8,
+            batch_size=4, gradient_accumulation_steps=4,
+            max_steps=100000, learning_rate=3e-4,
+            bf16=True, gradient_checkpointing=True,
+            use_moe=False, max_seq_length=2048,
+            vram_gb=0,
         )
 
     else:

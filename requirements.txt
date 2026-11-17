@@ -12,6 +12,9 @@ tqdm>=4.66.0
 numpy>=1.24.0
 PyYAML>=6.0
 
+# TPU support (install via: pip install torch_xla[tpu])
+# torch_xla[tpu]>=2.1.0
+
 # Optional dependencies
 # bitsandbytes>=0.41.0        # 8-bit optimization
 # wandb>=0.16.0               # Experiment tracking

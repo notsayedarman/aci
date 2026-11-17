@@ -23,7 +23,9 @@ def parse_args():
     parser = argparse.ArgumentParser(description="ACI Next v2 Curriculum Training")
     parser.add_argument(
         "--preset", type=str, default="t4",
-        choices=["tiny", "small", "base", "medium", "large", "moe_small", "moe_base", "t4"],
+        choices=["tiny", "small", "base", "medium", "large", "huge",
+                 "moe_small", "moe_base", "t4",
+                 "tpu_v2", "tpu_v3", "tpu_v4", "tpu_v5e"],
         help="Model preset configuration",
     )
     parser.add_argument(
@@ -40,7 +42,11 @@ def parse_args():
     )
     parser.add_argument(
         "--device", type=str, default="cuda",
-        help="Device (cuda/cpu)",
+        help="Device (cuda/cpu/tpu)",
+    )
+    parser.add_argument(
+        "--tpu-cores", type=int, default=None,
+        help="Number of TPU cores to use (auto-detected if not set)",
     )
     parser.add_argument(
         "--tokenizer", type=str, default="gpt2",
@@ -65,6 +71,23 @@ def main():
 
     model_config.device = args.device
     model_config.curriculum_stage = args.start_stage
+
+    # TPU setup
+    if args.device == "tpu":
+        try:
+            import torch_xla
+            import torch_xla.core.xla_model as xm
+            dev = xm.xla_device()
+            model_config.device = str(dev)
+            if args.tpu_cores is not None:
+                import os
+                os.environ["XLA_USE_BF16"] = "1"
+            print(f"TPU device: {dev}")
+        except ImportError:
+            raise ImportError(
+                "torch_xla is required for TPU training. "
+                "Install with: pip install torch_xla[tpu]"
+            )
 
     model_config.print_config()
 
