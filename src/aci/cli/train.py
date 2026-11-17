@@ -79,17 +79,17 @@ def setup_ddp(local_rank: int, backend: str = "nccl") -> tuple[int, int]:
     # torchrun sets these environment variables
     world_size = int(os.environ.get("WORLD_SIZE", 1))
     rank = int(os.environ.get("RANK", 0))
-    
-    if world_size > 1:
-        # Initialize process group
-        dist.init_process_group(backend=backend)
-        # After CUDA_VISIBLE_DEVICES is set, the assigned GPU is visible as device 0
-        torch.cuda.set_device(0)
-        # Enable TF32 for Ampere GPUs (A100, RTX 30xx, T4)
-        torch.backends.cuda.matmul.allow_tf32 = True
-        torch.backends.cudnn.allow_tf32 = True
-        print(f"DDP initialized: rank={rank}/{world_size}, local_rank={local_rank}, device=cuda:0")
-    
+
+    # Always initialize the process group when DDP is requested,
+    # even for single-process (world_size=1) runs. DDP() wrapper
+    # requires the process group to be initialized regardless of size.
+    dist.init_process_group(backend=backend, rank=rank, world_size=world_size)
+    torch.cuda.set_device(0)
+    # Enable TF32 for Ampere GPUs (A100, RTX 30xx, T4)
+    torch.backends.cuda.matmul.allow_tf32 = True
+    torch.backends.cudnn.allow_tf32 = True
+    print(f"DDP initialized: rank={rank}/{world_size}, local_rank={local_rank}, device=cuda:0")
+
     return world_size, rank
 
 
