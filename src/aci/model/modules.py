@@ -97,6 +97,9 @@ class PersistentMemory(nn.Module):
     """
     Persistent Memory: Large key-value store with associative retrieval.
     Uses cosine similarity for content-based addressing.
+    
+    Note: In DDP, each rank maintains its own independent persistent memory.
+    Buffers are registered with persistent=False to avoid cross-rank synchronization.
     """
 
     def __init__(self, config: ACIConfig):
@@ -105,9 +108,11 @@ class PersistentMemory(nn.Module):
         self.dim = config.persistent_memory_dim
         self.hidden_size = config.hidden_size
 
-        self.register_buffer("keys", torch.randn(self.size, self.dim) * 0.02)
-        self.register_buffer("values", torch.randn(self.size, self.dim) * 0.02)
-        self.register_buffer("usage", torch.zeros(self.size))
+        # Use persistent=False to prevent DDP from synchronizing these buffers across ranks.
+        # Each rank should have its own independent persistent memory.
+        self.register_buffer("keys", torch.randn(self.size, self.dim) * 0.02, persistent=False)
+        self.register_buffer("values", torch.randn(self.size, self.dim) * 0.02, persistent=False)
+        self.register_buffer("usage", torch.zeros(self.size), persistent=False)
 
         self.query_proj = nn.Linear(config.hidden_size, self.dim)
         self.key_proj = nn.Linear(config.hidden_size, self.dim)

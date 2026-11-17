@@ -103,9 +103,10 @@ class ACITrainer:
         self.eval_loader = eval_dataloader
         self.test_loader = test_dataloader
         
-        # Device setup
-        if config.device:
-            self.device = torch.device(config.device)
+        # Device setup (from model_config which has device field)
+        model_device = getattr(config.model_config, 'device', None)
+        if model_device:
+            self.device = torch.device(model_device)
         elif torch.cuda.is_available():
             self.device = torch.device("cuda")
         else:
@@ -115,10 +116,11 @@ class ACITrainer:
         # DDP setup
         self.ddp = config.ddp
         if self.ddp:
+            # After CUDA_VISIBLE_DEVICES is set, each process sees only one GPU at index 0
             self.model = DDP(
                 self.model,
-                device_ids=[config.local_rank],
-                output_device=config.local_rank,
+                device_ids=[0],
+                output_device=0,
                 find_unused_parameters=config.model_config.ddp_find_unused_parameters,
             )
         
@@ -252,7 +254,9 @@ class ACITrainer:
         
         # GPU memory info
         if self.device.type == 'cuda':
-            gpu_mem = torch.cuda.get_device_properties(0).total_memory / 1e9
+            # In DDP, each process has its own device (cuda:0 after CUDA_VISIBLE_DEVICES)
+            device_idx = self.device.index if self.device.index is not None else 0
+            gpu_mem = torch.cuda.get_device_properties(device_idx).total_memory / 1e9
             print(f"GPU Memory:            {gpu_mem:.1f} GB")
             print(f"Optimizer states:      ~{trainable_params * 2 * 4 / 1e9:.2f} GB (fp32)")
             print(f"Gradients:             ~{trainable_params * 4 / 1e9:.2f} GB")
@@ -442,14 +446,18 @@ class ACITrainer:
     
     def train(self):
         """Main training loop."""
-        if self.ddp and self.config.local_rank != 0:
+        # Determine if this is the main process for logging
+        is_main_process = not self.ddp or self.config.local_rank == 0
+        
+        if not is_main_process:
             # Suppress logging for non-zero ranks
             import logging
             logging.getLogger().setLevel(logging.WARNING)
         
-        print(f"\nStarting training for {self.config.max_steps:,} steps...")
-        print(f"Eval every: {self.config.eval_steps:,} | Save every: {self.config.save_steps:,}")
-        print(f"Logging every: {self.config.logging_steps:,}")
+        if is_main_process:
+            print(f"\nStarting training for {self.config.max_steps:,} steps...")
+            print(f"Eval every: {self.config.eval_steps:,} | Save every: {self.config.save_steps:,}")
+            print(f"Logging every: {self.config.logging_steps:,}")
         
         self.model.train()
         accum_loss = 0.0
@@ -478,51 +486,61 @@ class ACITrainer:
                         )
                         
                         if self.step % self.config.logging_steps == 0:
-                            self._log_step(step_metrics, accum_loss / self.config.logging_steps)
+                            if is_main_process:
+                                self._log_step(step_metrics, accum_loss / self.config.logging_steps)
                             accum_loss = 0.0
                         
-                        # Evaluation
+                        # Evaluation (only on main process)
                         if self.step % self.config.eval_steps == 0:
-                            eval_metrics = self.evaluate()
-                            self._log_eval(eval_metrics)
-                            
-                            # Save best
-                            if eval_metrics.get("eval_loss", float('inf')) < self.best_eval_loss - self.config.early_stopping_threshold:
-                                self.best_eval_loss = eval_metrics["eval_loss"]
-                                self.early_stopping_counter = 0
-                                self.save_checkpoint(
-                                    str(self.output_dir / f"checkpoint_step_{self.step}.pt"),
-                                    is_best=True
-                                )
+                            if is_main_process:
+                                eval_metrics = self.evaluate()
+                                self._log_eval(eval_metrics)
+                                
+                                # Save best
+                                if eval_metrics.get("eval_loss", float('inf')) < self.best_eval_loss - self.config.early_stopping_threshold:
+                                    self.best_eval_loss = eval_metrics["eval_loss"]
+                                    self.early_stopping_counter = 0
+                                    self.save_checkpoint(
+                                        str(self.output_dir / f"checkpoint_step_{self.step}.pt"),
+                                        is_best=True
+                                    )
+                                else:
+                                    self.early_stopping_counter += 1
+                                    if self.early_stopping_counter >= self.config.early_stopping_patience:
+                                        print(f"\nEarly stopping triggered after {self.early_stopping_counter} evaluations without improvement")
+                                        return
                             else:
-                                self.early_stopping_counter += 1
-                                if self.early_stopping_counter >= self.config.early_stopping_patience:
-                                    print(f"\nEarly stopping triggered after {self.early_stopping_counter} evaluations without improvement")
-                                    return
+                                # Non-main processes still need to evaluate for synchronization
+                                _ = self.evaluate()
                         
-                        # Regular checkpoint
+                        # Regular checkpoint (only on main process)
                         if self.step % self.config.save_steps == 0:
-                            self.save_checkpoint(
-                                str(self.output_dir / f"checkpoint_step_{self.step}.pt")
-                            )
-                            # Clean old checkpoints
-                            self._cleanup_checkpoints()
+                            if is_main_process:
+                                self.save_checkpoint(
+                                    str(self.output_dir / f"checkpoint_step_{self.step}.pt")
+                                )
+                                # Clean old checkpoints
+                                self._cleanup_checkpoints()
                         
                         # Check max steps
                         if self.step >= self.config.max_steps:
-                            print(f"\nReached max steps ({self.config.max_steps}). Training complete.")
-                            self.save_checkpoint(str(self.output_dir / "final_model.pt"))
+                            if is_main_process:
+                                print(f"\nReached max steps ({self.config.max_steps}). Training complete.")
+                                self.save_checkpoint(str(self.output_dir / "final_model.pt"))
                             return
                 
-                print(f"Epoch {self.epoch} completed. Step: {self.step}")
+                if is_main_process:
+                    print(f"Epoch {self.epoch} completed. Step: {self.step}")
         
         except KeyboardInterrupt:
-            print("\nInterrupted. Saving checkpoint...")
-            self.save_checkpoint(str(self.output_dir / f"interrupted_step_{self.step}.pt"))
+            if is_main_process:
+                print("\nInterrupted. Saving checkpoint...")
+                self.save_checkpoint(str(self.output_dir / f"interrupted_step_{self.step}.pt"))
         except Exception as e:
-            print(f"\nTraining failed: {e}")
-            import traceback
-            traceback.print_exc()
+            if is_main_process:
+                print(f"\nTraining failed: {e}")
+                import traceback
+                traceback.print_exc()
             self.save_checkpoint(str(self.output_dir / f"crashed_step_{self.step}.pt"))
             raise
     

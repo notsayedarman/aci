@@ -4,15 +4,24 @@ Provides PyTorch-compatible DataLoaders with capability-weighted sampling.
 """
 import json
 import random
+from collections import defaultdict
 from pathlib import Path
 from typing import Iterator, List, Dict, Any, Optional, Union
 from dataclasses import dataclass, field
 
 import torch
+import torch.distributed as dist
 from torch.utils.data import Dataset, IterableDataset, DataLoader
 from transformers import PreTrainedTokenizerBase
 
 from .schema import TrainingRecord, TaskType, Modality, RecordMetadata
+
+
+def _get_dist_info() -> tuple[int, int]:
+    """Get distributed training info (rank, world_size)."""
+    if dist.is_available() and dist.is_initialized():
+        return dist.get_rank(), dist.get_world_size()
+    return 0, 1
 
 
 @dataclass
@@ -42,6 +51,7 @@ class UnifiedTrainingDataset(IterableDataset):
     """
     Streaming dataset for unified training data.
     Supports capability-weighted sampling and efficient tokenization.
+    Properly shards data across DDP ranks and data loader workers.
     """
     
     def __init__(
@@ -100,10 +110,10 @@ class UnifiedTrainingDataset(IterableDataset):
         
         return index
     
-    def _select_file(self) -> Path:
-        """Select a file based on capability weights."""
+    def _select_file(self, rng: random.Random) -> Path:
+        """Select a file based on capability weights using provided RNG."""
         if not self.capability_weights:
-            return random.choice(self.files)
+            return rng.choice(self.files)
         
         # Weight files by capability match
         weights = []
@@ -113,19 +123,37 @@ class UnifiedTrainingDataset(IterableDataset):
                 weight *= self.capability_weights.get(cap, 1.0) ** (count / max(1, idx["sample_count"]))
             weights.append(max(weight, 0.01))
         
-        return random.choices(self.files, weights=weights)[0]
+        return rng.choices(self.files, weights=weights)[0]
     
     def __iter__(self) -> Iterator[Dict[str, torch.Tensor]]:
-        random.seed(self.seed)
+        # Get worker info for data loader worker sharding
+        worker_info = torch.utils.data.get_worker_info()
+        worker_id = worker_info.id if worker_info else 0
+        num_workers = worker_info.num_workers if worker_info else 1
+        
+        # Get DDP rank info for multi-GPU sharding
+        rank, world_size = _get_dist_info()
+        
+        # Create a per-worker, per-rank RNG for deterministic but different data
+        # Combine seed with rank and worker_id for unique streams
+        combined_seed = self.seed + rank * 1000 + worker_id * 100
+        rng = random.Random(combined_seed)
+        
         buffer = []
         
         while True:
-            # Select file
-            file_path = self._select_file()
+            # Select file using the rank/worker-specific RNG
+            file_path = self._select_file(rng)
             
             # Read and buffer
             with open(file_path, 'r', encoding='utf-8') as f:
-                for line in f:
+                for line_idx, line in enumerate(f):
+                    # Shard lines across ranks and workers
+                    if (line_idx % world_size) != rank:
+                        continue
+                    if (line_idx // world_size) % num_workers != worker_id:
+                        continue
+                    
                     line = line.strip()
                     if not line:
                         continue
@@ -145,16 +173,16 @@ class UnifiedTrainingDataset(IterableDataset):
                         
                         # Yield from buffer
                         if len(buffer) >= self.buffer_size:
-                            yield random.choice(buffer)
-                            buffer.pop(random.randrange(len(buffer)))
+                            yield rng.choice(buffer)
+                            buffer.pop(rng.randrange(len(buffer)))
                             
-                    except Exception as e:
+                    except Exception:
                         continue
             
             # Yield remaining buffer
             while buffer:
-                yield random.choice(buffer)
-                buffer.pop(random.randrange(len(buffer)))
+                yield rng.choice(buffer)
+                buffer.pop(rng.randrange(len(buffer)))
     
     def _parse_record(self, data: Dict[str, Any]) -> Optional[TrainingRecord]:
         """Parse raw JSON to TrainingRecord."""
@@ -221,6 +249,7 @@ class ShardedDataset(IterableDataset):
     """
     Dataset that reads from pre-sharded JSONL files.
     More efficient for large-scale training.
+    Properly shards data across DDP ranks and data loader workers.
     """
     
     def __init__(
@@ -250,11 +279,28 @@ class ShardedDataset(IterableDataset):
             raise FileNotFoundError(f"No files for split {split} in {data_dir}")
     
     def __iter__(self) -> Iterator[Dict[str, torch.Tensor]]:
-        random.seed(self.seed)
+        # Get worker info for data loader worker sharding
+        worker_info = torch.utils.data.get_worker_info()
+        worker_id = worker_info.id if worker_info else 0
+        num_workers = worker_info.num_workers if worker_info else 1
         
-        for file_path in self.files:
+        # Get DDP rank info for multi-GPU sharding
+        rank, world_size = _get_dist_info()
+        
+        # Create a per-worker, per-rank RNG for deterministic but different data
+        combined_seed = self.seed + rank * 1000 + worker_id * 100
+        rng = random.Random(combined_seed)
+        
+        # Shard files across ranks
+        rank_files = self.files[rank::world_size]
+        
+        for file_path in rank_files:
             with open(file_path, 'r', encoding='utf-8') as f:
-                for line in f:
+                for line_idx, line in enumerate(f):
+                    # Further shard lines across workers
+                    if line_idx % num_workers != worker_id:
+                        continue
+                    
                     line = line.strip()
                     if not line:
                         continue
