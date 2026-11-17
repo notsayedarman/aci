@@ -155,6 +155,7 @@ class ACITrainer:
         
         # Training state
         self.step = 0
+        self.micro_step = 0  # micro-batches since last optimizer step
         self.epoch = 0
         self.best_eval_loss = float('inf')
         self.total_tokens = 0
@@ -476,8 +477,9 @@ class ACITrainer:
                     metrics = self.train_step(batch)
                     accum_loss += metrics["loss"]
                     
-                    # Optimizer step
-                    if (self.step + 1) % self.accum_steps == 0:
+                    # Optimizer step (every accum_steps micro-batches)
+                    self.micro_step += 1
+                    if self.micro_step % self.accum_steps == 0:
                         opt_metrics = self.optimizer_step()
                         metrics.update(opt_metrics)
                         
