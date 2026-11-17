@@ -258,6 +258,21 @@ class ACIModel(nn.Module):
             cognitive_losses["halt"] = halt_loss
             loss = loss + halt_loss if loss else halt_loss
 
+        # DDP compatibility: ensure all forward outputs participate in loss
+        # Cognitive module outputs whose specific loss is None still need
+        # gradient flow so DistributedDataParallel doesn't complain about
+        # unused parameters. We connect them with zero weight so they don't
+        # affect the loss value but do carry gradients.
+        if loss is not None:
+            dummy = plan_logits.sum() * 0.0 + plan_values.sum() * 0.0
+            for v in meta.values():
+                if isinstance(v, torch.Tensor) and v.requires_grad:
+                    dummy = dummy + v.sum() * 0.0
+            for v in gen.values():
+                if isinstance(v, torch.Tensor) and v.requires_grad:
+                    dummy = dummy + v.sum() * 0.0
+            loss = loss + dummy
+
         if not return_dict:
             return (reasoned_logits, loss, new_wm, pm_out, halt_probs,
                     plan_logits, plan_values, meta, gen, presents, cognitive_losses)
