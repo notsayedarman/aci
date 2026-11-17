@@ -81,7 +81,6 @@ def main():
     tokenizer = AutoTokenizer.from_pretrained(config.tokenizer_name)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
-    config.vocab_size = tokenizer.vocab_size
 
     # Model
     model = ACIModel(config)

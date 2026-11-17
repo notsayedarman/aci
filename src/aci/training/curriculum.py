@@ -163,7 +163,6 @@ class CurriculumTrainer:
         self.tokenizer = AutoTokenizer.from_pretrained(tok_name)
         if self.tokenizer.pad_token is None:
             self.tokenizer.pad_token = self.tokenizer.eos_token
-        config.vocab_size = self.tokenizer.vocab_size
 
         # Curriculum
         self.curriculum = create_curriculum_schedule(curriculum_path)
