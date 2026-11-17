@@ -284,7 +284,7 @@ def get_config(preset: str = "base") -> ACIConfig:
 
     if preset == "tiny":
         return ACIConfig(
-            vocab_size=16000, hidden_size=256, num_layers=4, num_heads=4,
+            vocab_size=50257, hidden_size=256, num_layers=4, num_heads=4,
             intermediate_size=1024, max_position_embeddings=1024,
             working_memory_slots=4, working_memory_dim=128,
             persistent_memory_size=512, persistent_memory_dim=128,
@@ -296,7 +296,7 @@ def get_config(preset: str = "base") -> ACIConfig:
 
     elif preset == "small":
         return ACIConfig(
-            vocab_size=32000, hidden_size=512, num_layers=8, num_heads=8,
+            vocab_size=50257, hidden_size=512, num_layers=8, num_heads=8,
             intermediate_size=2048, max_position_embeddings=2048,
             working_memory_slots=6, working_memory_dim=256,
             persistent_memory_size=1024, persistent_memory_dim=256,
@@ -356,7 +356,7 @@ def get_config(preset: str = "base") -> ACIConfig:
 
     elif preset == "moe_small":
         return ACIConfig(
-            vocab_size=32000, hidden_size=512, num_layers=12, num_heads=8,
+            vocab_size=50257, hidden_size=512, num_layers=12, num_heads=8,
             intermediate_size=2048, max_position_embeddings=4096,
             use_moe=True, num_experts=8, num_experts_per_token=2,
             batch_size=4, gradient_accumulation_steps=8, max_steps=50000,
@@ -374,7 +374,7 @@ def get_config(preset: str = "base") -> ACIConfig:
 
     elif preset == "t4":
         return ACIConfig(
-            vocab_size=32000, hidden_size=768, num_layers=12, num_heads=12,
+            vocab_size=50257, hidden_size=768, num_layers=12, num_heads=12,
             num_kv_heads=4, intermediate_size=3072, max_position_embeddings=4096,
             working_memory_slots=8, working_memory_dim=256,
             persistent_memory_size=2048, persistent_memory_dim=256,
@@ -391,7 +391,7 @@ def get_config(preset: str = "base") -> ACIConfig:
     # ============================================================
     elif preset == "tpu_v2":
         return ACIConfig(
-            vocab_size=32000, hidden_size=768, num_layers=12, num_heads=12,
+            vocab_size=50257, hidden_size=768, num_layers=12, num_heads=12,
             intermediate_size=3072, max_position_embeddings=4096,
             working_memory_slots=8, working_memory_dim=256,
             persistent_memory_size=2048, persistent_memory_dim=256,
@@ -405,7 +405,7 @@ def get_config(preset: str = "base") -> ACIConfig:
 
     elif preset == "tpu_v3":
         return ACIConfig(
-            vocab_size=32000, hidden_size=1024, num_layers=16, num_heads=16,
+            vocab_size=50257, hidden_size=1024, num_layers=16, num_heads=16,
             intermediate_size=4096, max_position_embeddings=8192,
             working_memory_slots=12, working_memory_dim=512,
             persistent_memory_size=4096, persistent_memory_dim=512,
@@ -433,7 +433,7 @@ def get_config(preset: str = "base") -> ACIConfig:
 
     elif preset == "tpu_v5e":
         return ACIConfig(
-            vocab_size=32000, hidden_size=768, num_layers=12, num_heads=12,
+            vocab_size=50257, hidden_size=768, num_layers=12, num_heads=12,
             intermediate_size=3072, max_position_embeddings=4096,
             working_memory_slots=8, working_memory_dim=256,
             persistent_memory_size=2048, persistent_memory_dim=256,
