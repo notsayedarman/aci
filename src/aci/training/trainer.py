@@ -280,12 +280,13 @@ class ACITrainer:
         attention_mask = batch["attention_mask"].to(self.device, non_blocking=True)
         labels = batch["labels"].to(self.device, non_blocking=True)
 
-        # Clamp token IDs to valid vocab range. Tokenizer (e.g. GPT-2) may
-        # produce IDs up to 50256, but model embedding only has
+        # Clamp input token IDs to valid vocab range. Tokenizer (e.g. GPT-2)
+        # may produce IDs up to 50256, but model embedding only has
         # config.vocab_size rows (e.g. 32000 for base preset). Out-of-range
         # IDs trigger CUDA gather index-out-of-bounds.
+        # Labels are NOT clamped — they can contain -100 (ignore_index)
+        # which cross_entropy handles correctly.
         input_ids = input_ids.clamp(0, self.config.model_config.vocab_size - 1)
-        labels = labels.clamp(0, self.config.model_config.vocab_size - 1)
         
         # Forward pass with AMP
         with autocast(self.device.type, dtype=self.autocast_dtype, enabled=self.use_amp):
