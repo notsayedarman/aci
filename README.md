@@ -1,4 +1,4 @@
-# ACI Next v2
+# ACI Next v1.0.0
 
 **Artificial Cognitive Intelligence** — A modular cognitive architecture language model
 with integrated neural cognitive modules. No external agent, no tool harness, no skills
@@ -49,7 +49,7 @@ contract — no external parsing required.
 
 ```bash
 # Clone the repository
-git clone https://github.com/aci/aci.git
+git clone https://github.com/notsayedarman/aci.git
 cd aci
 
 # Install core dependencies
@@ -70,7 +70,7 @@ pip install -e ".[wandb]"
 If you just want to test the model architecture without installing:
 
 ```bash
-git clone https://github.com/aci/aci.git
+git clone https://github.com/notsayedarman/aci.git
 cd aci
 pip install -r requirements.txt
 PYTHONPATH=src python -c "from aci.model import ACIModel, get_config; print('ACI imports OK')"
@@ -113,9 +113,12 @@ Open a new Colab notebook and run:
 
 ```python
 # Install ACI Next
-!git clone https://github.com/aci/aci.git
+!git clone https://github.com/notsayedarman/aci.git
 %cd aci
 !pip install -e .
+
+import sys
+sys.path.insert(0, '/content/aci/src')  # src-layout package
 
 # Verify
 from aci.model import ACIModel, get_config
@@ -131,9 +134,12 @@ print(f"Model loaded: {model.get_num_params() / 1e6:.1f}M params")
 2. Add the following to the first cell:
 
 ```python
-!git clone https://github.com/aci/aci.git
+!git clone https://github.com/notsayedarman/aci.git
 %cd aci
 !pip install -e .
+
+import sys
+sys.path.insert(0, '/kaggle/working/aci/src')  # src-layout package
 
 from aci.model import ACIModel, get_config
 cfg = get_config("tiny")
@@ -143,6 +149,8 @@ print(f"Model loaded: {model.get_num_params() / 1e6:.1f}M params")
 ```
 
 3. Set **Internet** to **On** in the notebook sidebar settings.
+
+**Note:** If you get `ModuleNotFoundError: No module named 'aci.model'` after installing, restart the kernel or add `sys.path.insert(0, '/kaggle/working/aci/src')` before importing.
 
 ### Jupyter Notebook / Lab
 
@@ -357,8 +365,6 @@ ACI Next uses a multi-format distribution strategy:
 |--------|-----------|----------|
 | **Safetensors** | `dist/safetensors/` | Universal distribution, developers (recommended) |
 | **PyTorch** | `dist/pytorch/` | Training, fine-tuning checkpoints |
-| **GGUF** | `dist/gguf/` | Local LLM users (llama.cpp, Ollama, LM Studio) |
-| **ONNX** | `dist/onnx/` | Edge / CPU / cross-platform inference |
 | **Checksums** | `dist/checksums/` | SHA-256 integrity verification |
 
 Export a trained model:
@@ -435,8 +441,6 @@ aci/
 │   ├── manifests/          # Dataset manifests
 │   ├── raw/                # Raw downloaded datasets (gitignored)
 │   └── processed/          # Sharded JSONL output (gitignored)
-├── docs/
-│   └── DATASET_CATALOG.md  # Dataset licensing details
 ├── tests/
 │   ├── __init__.py
 │   └── test_model.py       # Unit tests
@@ -485,13 +489,12 @@ aci/
 **Code**: MIT License — see [LICENSE](LICENSE)
 
 **Datasets**: Each dataset retains its original license. The MIT license for this
-codebase does NOT apply to third-party datasets. See
-[DATASET_CATALOG.md](docs/DATASET_CATALOG.md) for dataset-specific licensing
-information.
+codebase does NOT apply to third-party datasets. All datasets used are commercially
+usable (Apache-2.0, MIT, CC0, CC-BY-4.0). No NC or SA licensed datasets are included.
 
 | License | Datasets | Commercial Use |
 |---------|----------|----------------|
-| Apache-2.0 | GOEMOTIONS, ARC, UltraChat, OASST1, CodeAlpaca, etc. | ✅ |
+| Apache-2.0 | GOEMOTIONS, ARC, UltraChat, OASST1, CodeAlpaca, Platypus, WizardLM, Evol-Instruct, NarrativeQA | ✅ |
 | MIT | GSM8K, BigFive Personalities | ✅ |
 | CC0 | BIG5, 16PF | ✅ |
 | CC-BY-4.0 | Personality Reddit | ✅ (attribution) |
@@ -515,6 +518,6 @@ information.
 
 ## Support
 
-- **Issues**: [GitHub Issues](https://github.com/aci/aci/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/aci/aci/discussions)
-- **Documentation**: This README and `DISTRIBUTION.md` (if present)
+- **Issues**: [GitHub Issues](https://github.com/notsayedarman/aci/issues)
+- **Discussions**: [GitHub Discussions](https://github.com/notsayedarman/aci/discussions)
+- **Documentation**: This README
