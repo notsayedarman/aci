@@ -103,7 +103,146 @@ python -m aci.cli.train --help
 | **Jupyter Notebook/Lab** | `pip install .` then `PYTHONPATH=src jupyter lab` |
 | **VS Code** | `pip install .`, select Python interpreter, use integrated terminal |
 | **Servers / Cloud** | `pip install .`, use `torchrun` for multi-GPU DDP |
-| **Google Cloud TPU** | `pip install torch_xla[tpu]`, then `aci-train --preset tpu_v4 --device tpu` |
+|| **Google Cloud TPU** | `pip install torch_xla[tpu]`, then `aci-train --preset tpu_v4 --device tpu` |
+
+---
+
+## Device / GPU Usage
+
+### Check GPU availability
+
+```python
+import torch
+print(torch.cuda.is_available())   # True if CUDA GPU detected
+print(torch.cuda.get_device_name(0))  # GPU name
+```
+
+### CPU
+
+```python
+from aci.model import ACIModel, get_config
+
+cfg = get_config("tiny")
+cfg.device = "cpu"
+model = ACIModel(cfg)
+```
+
+### NVIDIA GPU (CUDA)
+
+```python
+from aci.model import ACIModel, get_config
+
+cfg = get_config("t4")          # T4-optimized preset (16GB VRAM)
+cfg.device = "cuda"
+model = ACIModel(cfg)
+```
+
+**CLI:**
+```bash
+aci-train --preset t4 --device cuda
+aci-infer --device cuda --checkpoint checkpoints/stage_1/final_model.pt --prompt "Hello"
+```
+
+### Google Cloud TPU
+
+```bash
+pip install torch_xla[tpu]
+aci-train --preset tpu_v4 --device tpu
+```
+
+### Choosing a preset by VRAM
+
+| GPU | VRAM | Preset | Approx. Params |
+|-----|------|--------|----------------|
+| Any / testing | 2 GB | `tiny` | ~3M |
+| Entry-level | 6–8 GB | `small` | ~25M |
+| T4 / consumer | 16 GB | `base`, `t4` | ~125M |
+| A10 / RTX 3090 | 24 GB | `medium` | ~350M |
+| A100 | 40–80 GB | `large` | ~1B |
+| H100 | 80–128 GB | `huge` | ~1B+ |
+| TPU v2-8 | 64 GB/core | `tpu_v2` | ~125M |
+| TPU v3-8 | 32 GB/core | `tpu_v3` | ~350M |
+| TPU v4-4 | 32 GB/core | `tpu_v4` | ~1B |
+| TPU v5e | 16 GB/core | `tpu_v5e` | ~125M |
+
+---
+
+## Configuration Reference
+
+All `ACIConfig` options:
+
+| Section | Option | Type | Default | Description |
+|---------|--------|------|---------|-------------|
+| **Model** | `vocab_size` | int | 32000 | Vocabulary size |
+| | `hidden_size` | int | 768 | Transformer hidden dimension |
+| | `num_layers` | int | 12 | Number of transformer layers |
+| | `num_heads` | int | 12 | Number of attention heads |
+| | `num_kv_heads` | int\|None | None | GQA KV heads (None = num_heads) |
+| | `intermediate_size` | int | 3072 | Feed-forward intermediate size |
+| | `max_position_embeddings` | int | 4096 | Max sequence length |
+| | `use_rope` | bool | True | Use RoPE positional embeddings |
+| | `use_flash_attention` | bool | True | Use Flash Attention 2 |
+| **Cognitive** | `working_memory_slots` | int | 8 | Working memory buffer slots |
+| | `working_memory_dim` | int | 256 | Working memory dimension |
+| | `persistent_memory_size` | int | 2048 | Persistent memory entries |
+| | `persistent_memory_dim` | int | 256 | Persistent memory dimension |
+| | `reasoning_depth` | int | 4 | Reasoning iterations |
+| | `planning_horizon` | int | 8 | Planning steps ahead |
+| **Soul/Persona** | `soul_path` | str | "soul.md" | Path to soul.md persona file |
+| | `system_prompt` | str\|None | None | Override system prompt |
+| **JSON Output** | `json_output` | bool | True | Force valid JSON output |
+| | `json_schema_strict` | bool | True | Strict JSON schema validation |
+| **Training** | `batch_size` | int | 8 | Training batch size |
+| | `gradient_accumulation_steps` | int | 4 | Gradient accumulation steps |
+| | `learning_rate` | float | 3e-4 | Learning rate |
+| | `weight_decay` | float | 0.1 | Weight decay |
+| | `max_grad_norm` | float | 1.0 | Gradient clipping norm |
+| | `warmup_steps` | int | 1000 | LR warmup steps |
+| | `max_steps` | int | 100000 | Max training steps |
+| | `lr_scheduler` | str | "cosine" | cosine\|linear\|constant |
+| | `min_lr` | float | 3e-5 | Minimum learning rate |
+| **Mixed Precision** | `bf16` | bool | True | Use bfloat16 |
+| | `fp16` | bool | False | Use float16 |
+| | `tf32` | bool | True | Use TF32 (Ampere+) |
+| | `gradient_checkpointing` | bool | True | Activation checkpointing |
+| **Data** | `max_seq_length` | int | 2048 | Max sequence length |
+| | `num_workers` | int | 4 | DataLoader workers |
+| | `prefetch_factor` | int | 4 | Prefetch factor |
+| **Checkpointing** | `save_steps` | int | 5000 | Checkpoint every N steps |
+| | `eval_steps` | int | 2500 | Evaluate every N steps |
+| | `logging_steps` | int | 50 | Log every N steps |
+| | `output_dir` | str | "checkpoints" | Checkpoint directory |
+| **Tokenizer** | `tokenizer_name` | str | "gpt2" | HuggingFace tokenizer |
+| **Device** | `device` | str | "cuda" | cuda\|cpu\|tpu |
+| **Distributed** | `ddp_backend` | str | "nccl" | DDP backend |
+| | `ddp_find_unused_parameters` | bool | False | DDP find unused params |
+| **Loss Weights** | `cognitive_loss_weight` | float | 0.1 | Cognitive LM loss weight |
+| | `halt_loss_weight` | float | 0.01 | ACT halt loss weight |
+| | `confidence_loss_weight` | float | 0.05 | Metacognition calibration weight |
+| | `planning_loss_weight` | float | 0.1 | Planning loss weight |
+| | `generation_loss_weight` | float | 0.1 | Generation hypothesis weight |
+| **MoE** | `use_moe` | bool | False | Use Mixture of Experts |
+| | `num_experts` | int | 8 | Number of experts |
+| | `num_experts_per_token` | int | 2 | Experts per token |
+| **VRAM Tier** | `vram_gb` | int | 16 | GPU VRAM in GB |
+| **Curriculum** | `curriculum_stage` | int | 1 | Current stage (1-5) |
+| | `curriculum_path` | str | "configs/curriculum.json" | Curriculum config path |
+
+**Custom config example:**
+
+```json
+{
+  "vocab_size": 32000,
+  "hidden_size": 768,
+  "num_layers": 12,
+  "num_heads": 12,
+  "device": "cuda"
+}
+```
+
+```bash
+aci-train --config my_config.json
+```
 
 ---
 
@@ -357,6 +496,71 @@ result = model.think("What is 2+2?", tokenizer, max_new_tokens=50)
 
 ---
 
+## CLI Reference
+
+### `aci-train` — Curriculum Training
+
+```bash
+aci-train --preset tiny --start-stage 1 --device cpu --steps 100
+```
+
+| Flag | Type | Default | Description |
+|------|------|---------|-------------|
+| `--preset` | str | `t4` | Model preset (see presets table) |
+| `--config` | str | None | Custom config JSON path |
+| `--curriculum` | str | `configs/curriculum.json` | Curriculum JSON path |
+| `--start-stage` | int | 1 | Starting stage (1-5) |
+| `--device` | str | `cuda` | `cuda`, `cpu`, or `tpu` |
+| `--tpu-cores` | int | None | TPU cores to use |
+| `--tokenizer` | str | `gpt2` | Tokenizer name |
+
+### `aci-infer` — Inference
+
+```bash
+aci-infer --checkpoint checkpoints/stage_1/final_model.pt --prompt "Hello"
+```
+
+| Flag | Type | Default | Description |
+|------|------|---------|-------------|
+| `--checkpoint` | str | required | Path to model checkpoint |
+| `--prompt` | str | "Hello..." | Input prompt |
+| `--max-new-tokens` | int | 200 | Max tokens to generate |
+| `--temperature` | float | 0.7 | Sampling temperature |
+| `--top-k` | int | 50 | Top-k sampling |
+| `--top-p` | float | 0.95 | Top-p sampling |
+| `--device` | str | `cuda` | `cuda` or `cpu` |
+| `--config` | str | None | Config JSON override |
+| `--interactive` | flag | false | Interactive chat mode |
+
+### `aci-download` — Dataset Downloader
+
+```bash
+aci-download --stage 1 --max-records 1000
+```
+
+| Flag | Type | Default | Description |
+|------|------|---------|-------------|
+| `--stage` | int | None | Stage 1-5 (omit for all) |
+| `--output-dir` | str | `datasets/raw` | Output directory |
+| `--max-records` | int | None | Max records per dataset |
+| `--list` | flag | false | List available datasets |
+
+### `aci-export` — Model Export
+
+```bash
+aci-export --preset tiny --output-dir dist --formats safetensors pytorch checksums
+```
+
+| Flag | Type | Default | Description |
+|------|------|---------|-------------|
+| `--checkpoint` | str | None | Path to checkpoint (omit for preset) |
+| `--preset` | str | `tiny` | Model preset (no checkpoint needed) |
+| `--output-dir` | str | `dist` | Output directory |
+| `--formats` | list | `safetensors pytorch checksums` | Export formats |
+| `--device` | str | `cpu` | `cuda` or `cpu` |
+
+---
+
 ## Model Distribution
 
 ACI Next uses a multi-format distribution strategy:
@@ -484,6 +688,20 @@ aci/
 
 ---
 
+## Troubleshooting
+
+| Problem | Solution |
+|---------|----------|
+| `ModuleNotFoundError: No module named 'aci.model'` | Add `sys.path.insert(0, '<path>/aci/src')` before importing, or restart the kernel after `pip install -e .`. The package uses `src/` layout. |
+| `torch.cuda.is_available()` returns `False` | Install CUDA-enabled PyTorch, or use `cfg.device = "cpu"` |
+| Out of GPU memory | Use a smaller preset (`tiny`, `small`) or increase `gradient_accumulation_steps` |
+| JSON output not parsing | Set `cfg.json_output = True`; the model emits JSON natively conforming to the contract |
+| Checkpoint loading fails | Ensure `--config` matches the checkpoint's config, or omit `--config` to use the checkpoint's embedded config |
+| `aci-download` fails | Ensure `datasets` is installed (`pip install datasets`) and you have internet access |
+| `ModuleNotFoundError: No module named 'torch_xla'` | Install `pip install torch_xla[tpu]` for TPU support |
+
+---
+
 ## License
 
 **Code**: MIT License — see [LICENSE](LICENSE)
@@ -510,7 +728,7 @@ usable (Apache-2.0, MIT, CC0, CC-BY-4.0). No NC or SA licensed datasets are incl
   title = {ACI Next: Artificial Cognitive Intelligence Next Generation},
   author = {ACI Team},
   year = {2026},
-  url = {https://github.com/aci/aci}
+  url = {https://github.com/notsayedarman/aci}
 }
 ```
 
