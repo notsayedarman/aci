@@ -106,7 +106,7 @@ class ACIConfig:
 
     # Distributed
     ddp_backend: str = "nccl"
-    ddp_find_unused_parameters: bool = False
+    ddp_find_unused_parameters: bool = True
 
     # ============================================================
     # Cognitive Loss Weights
