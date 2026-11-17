@@ -372,21 +372,20 @@ class ACITrainer:
         loader = dataloader or self.eval_loader
         if loader is None:
             return {}
-        
+
         self.model.eval()
         total_loss = 0.0
         total_tokens = 0
-        total_correct = 0
         count = 0
-        
+
         for batch in loader:
             if count >= num_batches:
                 break
-            
+
             input_ids = batch["input_ids"].to(self.device, non_blocking=True)
             attention_mask = batch["attention_mask"].to(self.device, non_blocking=True)
             labels = batch["labels"].to(self.device, non_blocking=True)
-            
+
             with autocast('cuda', dtype=self.autocast_dtype, enabled=self.use_amp):
                 outputs = self.model(
                     input_ids=input_ids,
@@ -394,28 +393,18 @@ class ACITrainer:
                     labels=labels,
                     use_cache=False,
                 )
-            
+
             loss = outputs.loss
             total_loss += loss.item() * labels.numel()
             total_tokens += (labels != -100).sum().item()
-            
-            # Accuracy
-            shift_logits = outputs.logits[:, :-1].contiguous()
-            shift_labels = labels[:, 1:].contiguous()
-            preds = shift_logits.argmax(-1)
-            mask = shift_labels != -100
-            total_correct += (preds[mask] == shift_labels[mask]).sum().item()
-            
             count += 1
-        
+
         avg_loss = total_loss / max(1, total_tokens)
         ppl = math.exp(min(avg_loss, 20))
-        acc = total_correct / max(1, total_tokens)
-        
+
         return {
             "eval_loss": avg_loss,
             "eval_ppl": ppl,
-            "eval_acc": acc,
         }
     
     def save_checkpoint(self, path: str, is_best: bool = False):
@@ -490,10 +479,7 @@ class ACITrainer:
                         # Logging
                         self.step += 1
                         step_metrics = metrics
-                        self.total_tokens += sum(
-                            (batch["labels"] != -100).sum().item() 
-                            for _ in range(self.accum_steps)
-                        )
+                        self.total_tokens += (batch["labels"] != -100).sum().item()
                         
                         if self.step % self.config.logging_steps == 0:
                             if is_main_process:
