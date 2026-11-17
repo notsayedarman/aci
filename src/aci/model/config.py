@@ -14,7 +14,7 @@ class ACIConfig:
     # ============================================================
     # Model Architecture
     # ============================================================
-    vocab_size: int = 32000
+    vocab_size: int = 50257
     hidden_size: int = 768
     num_layers: int = 12
     num_heads: int = 12
@@ -308,7 +308,7 @@ def get_config(preset: str = "base") -> ACIConfig:
 
     elif preset == "base":
         return ACIConfig(
-            vocab_size=32000, hidden_size=768, num_layers=12, num_heads=12,
+            vocab_size=50257, hidden_size=768, num_layers=12, num_heads=12,
             intermediate_size=3072, max_position_embeddings=4096,
             working_memory_slots=8, working_memory_dim=256,
             persistent_memory_size=2048, persistent_memory_dim=256,
