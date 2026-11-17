@@ -305,7 +305,8 @@ class ACIModel(nn.Module):
 
         # Forward + token-by-token generation
         generated = self._generate_tokens(
-            input_ids, max_new_tokens, temperature, top_k, top_p
+            input_ids, max_new_tokens, temperature, top_k, top_p,
+            eos_token_id=getattr(tokenizer, 'eos_token_id', None),
         )
         generated_text = tokenizer.decode(generated[0], skip_special_tokens=True)
 
@@ -339,11 +340,13 @@ class ACIModel(nn.Module):
         temperature: float,
         top_k: int,
         top_p: float,
+        eos_token_id: Optional[int] = None,
     ) -> torch.Tensor:
         """Autoregressive token generation with cognitive state carried forward."""
         working_memory = None
         persistent_memory = None
         past_key_values = None
+        stop_token = eos_token_id if eos_token_id is not None else getattr(self.config, 'eos_token_id', None)
 
         for _ in range(max_new_tokens):
             input_crop = input_ids[:, -self.config.max_position_embeddings:]
@@ -383,7 +386,7 @@ class ACIModel(nn.Module):
             persistent_memory = outputs.persistent_memory
             past_key_values = outputs.past_key_values
 
-            if next_token.item() == getattr(self.config, 'eos_token_id', 2):
+            if stop_token is not None and next_token.item() == stop_token:
                 break
 
         return input_ids
