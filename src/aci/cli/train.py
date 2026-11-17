@@ -101,8 +101,7 @@ def main():
     # For DDP, assign specific GPU per process
     if model_config.ddp and model_config.local_rank >= 0:
         model_config.device = f"cuda:{model_config.local_rank}"
-        import os as _os
-        _os.environ["CUDA_VISIBLE_DEVICES"] = str(model_config.local_rank)
+        os.environ["CUDA_VISIBLE_DEVICES"] = str(model_config.local_rank)
         torch.cuda.set_device(model_config.local_rank)
         print(f"DDP: rank={model_config.local_rank}, device={model_config.device}")
 
@@ -114,7 +113,6 @@ def main():
             dev = xm.xla_device()
             model_config.device = str(dev)
             if args.tpu_cores is not None:
-                import os
                 os.environ["XLA_USE_BF16"] = "1"
             print(f"TPU device: {dev}")
         except ImportError:
