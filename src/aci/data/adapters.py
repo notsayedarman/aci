@@ -315,52 +315,29 @@ def transform_arc(item: Dict[str, Any]) -> TrainingRecord:
 
 
 def transform_alpaca(item: Dict[str, Any]) -> TrainingRecord:
-    """Transform Alpaca item to TrainingRecord."""
-    instruction = item.get("instruction", "").strip()
-    input_text = item.get("input", "").strip()
-    output = item.get("output", "").strip()
-    
-    if not instruction or not output:
-        raise ValueError("Missing instruction or output")
-    
-    return create_instruction_record(
-        instruction=instruction,
-        output=output,
-        input_text=input_text,
-        source="alpaca",
-        source_id="",
-        task=TaskType.INSTRUCTION_FOLLOWING,
-        metadata=RecordMetadata(
-            license="CC-BY-NC-4.0",
-            dataset_name="alpaca",
-        ),
+    """Transform Alpaca item to TrainingRecord.
+
+    REMOVED: Alpaca uses CC-BY-NC-4.0 license (Non-Commercial), which is not
+    permitted for commercial redistribution in this project.
+    Use WizardLM, Platypus, or Evol-Instruct instead (all Apache-2.0).
+    """
+    raise NotImplementedError(
+        "Alpaca dataset (CC-BY-NC-4.0) has been removed from ACI Next. "
+        "Use WizardLM/WizardLM_evol_instruct (Apache-2.0), "
+        "garage-bAInd/Open-Platypus (Apache-2.0), or "
+        "stingning/ultrachat (Apache-2.0) instead."
     )
 
 
 def transform_dolly(item: Dict[str, Any]) -> TrainingRecord:
-    """Transform Dolly item to TrainingRecord."""
-    instruction = item.get("instruction", "").strip()
-    context = item.get("context", "").strip()
-    output = item.get("response", "").strip()
-    category = item.get("category", "")
-    
-    if not instruction or not output:
-        raise ValueError("Missing instruction or response")
-    
-    input_text = f"{instruction}\n\nContext: {context}" if context else instruction
-    
-    return create_instruction_record(
-        instruction=instruction,
-        output=output,
-        input_text=context,
-        source="dolly",
-        source_id="",
-        task=TaskType.INSTRUCTION_FOLLOWING,
-        metadata=RecordMetadata(
-            license="CC-BY-SA-3.0",
-            dataset_name="dolly",
-            additional={"category": category},
-        ),
+    """Transform Dolly item to TrainingRecord.
+
+    REMOVED: Dolly uses CC-BY-SA-3.0 license (ShareAlike), which is not
+    permitted for redistribution in this project. Use UltraChat or OASST1 instead.
+    """
+    raise NotImplementedError(
+        "Dolly dataset (CC-BY-SA-3.0) has been removed from ACI Next. "
+        "Use stingning/ultrachat (Apache-2.0) or OpenAssistant/oasst1 (Apache-2.0) instead."
     )
 
 
@@ -622,7 +599,7 @@ class AdapterRegistry:
                 record_transformer=transform_goemotions,
             )
         )
-        
+
         # GSM8K (JSONL)
         self.register(
             "gsm8k",
@@ -633,7 +610,7 @@ class AdapterRegistry:
                 record_transformer=transform_gsm8k,
             )
         )
-        
+
         # ARC Easy (JSONL)
         self.register(
             "arc_easy",
@@ -644,29 +621,7 @@ class AdapterRegistry:
                 record_transformer=transform_arc,
             )
         )
-        
-        # Alpaca (JSONL)
-        self.register(
-            "alpaca",
-            JSONLAdapter(
-                source_name="alpaca",
-                license="CC-BY-NC-4.0",
-                task_type=TaskType.INSTRUCTION_FOLLOWING,
-                record_transformer=transform_alpaca,
-            )
-        )
-        
-        # Dolly (JSONL)
-        self.register(
-            "dolly",
-            JSONLAdapter(
-                source_name="dolly",
-                license="CC-BY-SA-3.0",
-                task_type=TaskType.INSTRUCTION_FOLLOWING,
-                record_transformer=transform_dolly,
-            )
-        )
-        
+
         # UltraChat (JSONL)
         self.register(
             "ultrachat",
@@ -677,7 +632,7 @@ class AdapterRegistry:
                 record_transformer=transform_ultrachat,
             )
         )
-        
+
         # OASST1 (JSONL)
         self.register(
             "oasst1",
@@ -688,62 +643,7 @@ class AdapterRegistry:
                 record_transformer=transform_oasst1,
             )
         )
-        
-        # CodeAlpaca (JSONL)
-        self.register(
-            "codealpaca",
-            JSONLAdapter(
-                source_name="codealpaca",
-                license="Apache-2.0",
-                task_type=TaskType.CODE_GENERATION,
-                record_transformer=transform_codealpaca,
-            )
-        )
-        
-        # Evol-Instruct (JSONL)
-        self.register(
-            "evol_instruct",
-            JSONLAdapter(
-                source_name="evol_instruct",
-                license="Apache-2.0",
-                task_type=TaskType.REASONING,
-                record_transformer=transform_evol_instruct,
-            )
-        )
-        
-        # WizardLM (JSONL)
-        self.register(
-            "wizardlm",
-            JSONLAdapter(
-                source_name="wizardlm",
-                license="Apache-2.0",
-                task_type=TaskType.REASONING,
-                record_transformer=transform_wizardlm,
-            )
-        )
-        
-        # Platypus (JSONL)
-        self.register(
-            "platypus",
-            JSONLAdapter(
-                source_name="platypus",
-                license="Apache-2.0",
-                task_type=TaskType.REASONING,
-                record_transformer=transform_platypus,
-            )
-        )
-        
-        # NarrativeQA (JSONL)
-        self.register(
-            "narrativeqa",
-            JSONLAdapter(
-                source_name="narrativeqa",
-                license="Apache-2.0",
-                task_type=TaskType.LONG_CONTEXT_QA,
-                record_transformer=transform_narrativeqa,
-            )
-        )
-        
+
         # OpenAssistant alt (JSONL)
         self.register(
             "openassistant",
@@ -754,7 +654,7 @@ class AdapterRegistry:
                 record_transformer=transform_openassistant,
             )
         )
-        
+
         # BigFive Personalities (JSON)
         self.register(
             "bigfive_personalities",
@@ -765,7 +665,7 @@ class AdapterRegistry:
                 record_transformer=transform_big5_personalities,
             )
         )
-        
+
         # Personality Reddit (CSV)
         self.register(
             "personality_reddit",
@@ -774,6 +674,61 @@ class AdapterRegistry:
                 license="CC-BY-4.0",
                 task_type=TaskType.PERSONALITY_PREDICTION,
                 record_transformer=transform_personality_reddit,
+            )
+        )
+
+        # CodeAlpaca (JSONL)
+        self.register(
+            "codealpaca",
+            JSONLAdapter(
+                source_name="codealpaca",
+                license="Apache-2.0",
+                task_type=TaskType.CODE_GENERATION,
+                record_transformer=transform_codealpaca,
+            )
+        )
+
+        # Evol-Instruct (JSONL)
+        self.register(
+            "evol_instruct",
+            JSONLAdapter(
+                source_name="evol_instruct",
+                license="Apache-2.0",
+                task_type=TaskType.REASONING,
+                record_transformer=transform_evol_instruct,
+            )
+        )
+
+        # WizardLM (JSONL)
+        self.register(
+            "wizardlm",
+            JSONLAdapter(
+                source_name="wizardlm",
+                license="Apache-2.0",
+                task_type=TaskType.REASONING,
+                record_transformer=transform_wizardlm,
+            )
+        )
+
+        # Platypus (JSONL)
+        self.register(
+            "platypus",
+            JSONLAdapter(
+                source_name="platypus",
+                license="Apache-2.0",
+                task_type=TaskType.REASONING,
+                record_transformer=transform_platypus,
+            )
+        )
+
+        # NarrativeQA (JSONL)
+        self.register(
+            "narrativeqa",
+            JSONLAdapter(
+                source_name="narrativeqa",
+                license="Apache-2.0",
+                task_type=TaskType.LONG_CONTEXT_QA,
+                record_transformer=transform_narrativeqa,
             )
         )
     

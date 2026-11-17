@@ -1,6 +1,6 @@
 {
-  "version": "2.0",
-  "description": "Curriculum learning stages for ACI Next — understand 1-5 lines first, then structure, then combine.",
+  "version": "1.0",
+  "description": "Curriculum learning stages for ACI Next v1 — understand 1-5 lines first, then structure, then combine, then integrate. All datasets are commercially usable (Apache-2.0, MIT, CC0, CC-BY). No NC or SA licenses.",
   "stages": [
     {
       "stage": 1,
@@ -51,7 +51,9 @@
         "allenai/ai2_arc",
         "WizardLM/WizardLM_evol_instruct_70k",
         "WizardLM/WizardLM_evol_instruct_V2_196k",
-        "sahil2801/CodeAlpaca-20k"
+        "garage-bAInd/Open-Platypus",
+        "stingning/ultrachat",
+        "OpenAssistant/oasst1"
       ],
       "task_types": ["math_reasoning", "science_reasoning", "logic", "code_generation", "complex_instruction"],
       "steps": 75000,
@@ -68,11 +70,12 @@
       "description": "Full cognitive integration: memory, planning, metacognition, self-correction, hypothesis generation.",
       "max_sequence_length": 4096,
       "datasets": [
-        "databricks/databricks-dolly-15k",
         "stingning/ultrachat",
         "deepmind/narrativeqa",
         "bigfive_personalities",
-        "goemotions"
+        "google-research/goemotions",
+        "OpenAssistant/oasst1",
+        "garage-bAInd/Open-Platypus"
       ],
       "task_types": ["metacognition", "memory_qa", "planning", "self_correction", "personality_conditioned"],
       "steps": 50000,
@@ -89,9 +92,10 @@
       "description": "Internal autonomy: self-directed reasoning, planning, and self-correction using only internal cognitive modules. No external tools or skills.",
       "max_sequence_length": 4096,
       "datasets": [
-        "databricks/databricks-dolly-15k",
         "stingning/ultrachat",
-        "deepmind/narrativeqa"
+        "deepmind/narrativeqa",
+        "OpenAssistant/oasst1",
+        "garage-bAInd/Open-Platypus"
       ],
       "task_types": ["self_correction", "planning", "reasoning", "autonomous_inference"],
       "steps": 50000,

@@ -489,8 +489,8 @@ information.
 | MIT | GSM8K, BigFive Personalities | ✅ |
 | CC0 | BIG5, 16PF | ✅ |
 | CC-BY-4.0 | Personality Reddit | ✅ (attribution) |
-| CC-BY-SA-3.0 | Dolly | ⚠️ ShareAlike |
-| CC-BY-NC-4.0 | Alpaca | ❌ Non-commercial |
+| CC-BY-SA-3.0 | (none — Dolly removed) | ⚠️ ShareAlike |
+| CC-BY-NC-4.0 | (none — Alpaca removed) | ❌ Non-commercial |
 
 ---
 

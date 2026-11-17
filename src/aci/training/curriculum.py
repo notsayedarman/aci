@@ -6,7 +6,7 @@ Trains through 5 stages in order:
 2. Structure understanding
 3. Combined reasoning
 4. Cognitive integration
-5. Tool use & autonomy
+5. Integrated autonomy
 
 Each stage downloads its datasets, converts them to the TrainingRecord JSONL
 format, and trains the model with the appropriate cognitive focus before advancing.

@@ -137,6 +137,11 @@ class ACIConfig:
     curriculum_config: Optional[Dict[str, Any]] = None  # Loaded at runtime
 
     # ============================================================
+    # VRAM Tier
+    # ============================================================
+    vram_gb: int = 16  # GPU VRAM in GB: tiny=2, small=6, base=16, medium=24, large=48, huge=128
+
+    # ============================================================
     # Validation
     # ============================================================
     def __post_init__(self):
@@ -230,11 +235,21 @@ class ACIConfig:
         print(f"Soul loaded:             {self.soul_text is not None}")
         print(f"JSON output:             {self.json_output}")
         print(f"Curriculum stage:        {self.curriculum_stage}")
+        print(f"VRAM tier:               {self.vram_gb} GB")
         print("=" * 70)
 
 
 def get_config(preset: str = "base") -> ACIConfig:
-    """Get a preset configuration."""
+    """Get a preset configuration.
+
+    VRAM tiers:
+        tiny:    2 GB VRAM   (testing, CI)
+        small:   4-8 GB VRAM (development)
+        base:    8-16 GB VRAM (T4, production)
+        medium:  16-32 GB VRAM (large scale)
+        large:   32-64 GB VRAM (research)
+        huge:    64-128 GB VRAM (maximum)
+    """
 
     if preset == "tiny":
         return ACIConfig(
@@ -245,6 +260,7 @@ def get_config(preset: str = "base") -> ACIConfig:
             reasoning_depth=2, planning_horizon=4,
             batch_size=2, gradient_accumulation_steps=16,
             max_steps=10000, learning_rate=5e-4, bf16=False, fp16=False,
+            vram_gb=2,
         )
 
     elif preset == "small":
@@ -256,6 +272,7 @@ def get_config(preset: str = "base") -> ACIConfig:
             reasoning_depth=3, planning_horizon=6,
             batch_size=4, gradient_accumulation_steps=8,
             max_steps=50000, learning_rate=3e-4,
+            vram_gb=6,
         )
 
     elif preset == "base":
@@ -267,6 +284,7 @@ def get_config(preset: str = "base") -> ACIConfig:
             reasoning_depth=4, planning_horizon=8,
             batch_size=8, gradient_accumulation_steps=4,
             max_steps=100000, learning_rate=3e-4,
+            vram_gb=16,
         )
 
     elif preset == "medium":
@@ -278,6 +296,7 @@ def get_config(preset: str = "base") -> ACIConfig:
             reasoning_depth=6, planning_horizon=10,
             batch_size=4, gradient_accumulation_steps=8,
             max_steps=200000, learning_rate=2e-4,
+            vram_gb=24,
         )
 
     elif preset == "large":
@@ -289,6 +308,19 @@ def get_config(preset: str = "base") -> ACIConfig:
             reasoning_depth=8, planning_horizon=12,
             batch_size=2, gradient_accumulation_steps=16,
             max_steps=500000, learning_rate=1.5e-4,
+            vram_gb=48,
+        )
+
+    elif preset == "huge":
+        return ACIConfig(
+            vocab_size=128000, hidden_size=2048, num_layers=32, num_heads=32,
+            intermediate_size=8192, max_position_embeddings=32768,
+            working_memory_slots=32, working_memory_dim=1024,
+            persistent_memory_size=16384, persistent_memory_dim=1024,
+            reasoning_depth=12, planning_horizon=16,
+            batch_size=1, gradient_accumulation_steps=32,
+            max_steps=1000000, learning_rate=1e-4,
+            vram_gb=128,
         )
 
     elif preset == "moe_small":
@@ -297,6 +329,7 @@ def get_config(preset: str = "base") -> ACIConfig:
             intermediate_size=2048, max_position_embeddings=4096,
             use_moe=True, num_experts=8, num_experts_per_token=2,
             batch_size=4, gradient_accumulation_steps=8, max_steps=50000,
+            vram_gb=8,
         )
 
     elif preset == "moe_base":
@@ -305,6 +338,7 @@ def get_config(preset: str = "base") -> ACIConfig:
             intermediate_size=3072, max_position_embeddings=8192,
             use_moe=True, num_experts=16, num_experts_per_token=2,
             batch_size=4, gradient_accumulation_steps=4, max_steps=100000,
+            vram_gb=24,
         )
 
     elif preset == "t4":
@@ -318,6 +352,7 @@ def get_config(preset: str = "base") -> ACIConfig:
             max_steps=100000, learning_rate=3e-4,
             bf16=True, gradient_checkpointing=True, use_flash_attention=True,
             use_moe=False, max_seq_length=2048,
+            vram_gb=16,
         )
 
     else:
