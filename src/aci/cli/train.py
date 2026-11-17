@@ -54,6 +54,10 @@ def parse_args():
         help="Tokenizer name",
     )
     parser.add_argument(
+        "--steps", type=int, default=None,
+        help="Override max training steps (overrides preset default)",
+    )
+    parser.add_argument(
         "--ddp", action="store_true",
         help="Enable DistributedDataParallel (multi-GPU). Use with torchrun.",
     )
@@ -82,6 +86,10 @@ def main():
     model_config.curriculum_stage = args.start_stage
     model_config.ddp = args.ddp
     model_config.local_rank = args.local_rank
+
+    # Override max_steps if --steps provided
+    if args.steps is not None:
+        model_config.max_steps = args.steps
 
     # Read LOCAL_RANK from environment (set by torchrun)
     if args.local_rank == -1:

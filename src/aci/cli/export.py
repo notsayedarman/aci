@@ -36,7 +36,7 @@ def parse_args() -> argparse.Namespace:
         "--preset",
         type=str,
         default="tiny",
-        choices=["tiny", "small", "base", "medium", "large", "moe_small", "moe_base", "t4"],
+        choices=["tiny", "small", "base", "medium", "large", "huge", "moe_small", "moe_base", "t4"],
         help="Model preset (used when --checkpoint is omitted).",
     )
     parser.add_argument(
