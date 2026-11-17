@@ -400,6 +400,51 @@ sha256sum -c dist/checksums/SHA256SUMS
 
 ---
 
+## Multi-GPU Training (DDP)
+
+ACI Next supports DistributedDataParallel (DDP) for multi-GPU training via `torchrun`.
+
+### Launch with torchrun
+
+```bash
+# 4 GPUs
+torchrun --nproc_per_node=4 -m aci.cli.train --preset base --device cuda --ddp
+
+# 8 GPUs
+torchrun --nproc_per_node=8 -m aci.cli.train --preset large --device cuda --ddp
+
+# Custom master port
+torchrun --nproc_per_node=4 --master_port=29500 -m aci.cli.train --preset t4 --ddp
+```
+
+### How it works
+
+- `torchrun` sets the `LOCAL_RANK` environment variable for each process
+- The CLI reads `LOCAL_RANK` and assigns `cuda:{local_rank}` to each process
+- Each GPU trains a data shard; gradients are synchronized across GPUs
+- Only rank 0 logs metrics and saves checkpoints
+
+### Example output
+
+```
+DDP: rank=0, device=cuda:0
+DDP: rank=1, device=cuda:1
+DDP: rank=2, device=cuda:2
+DDP: rank=3, device=cuda:3
+Step     50/100000 | Loss: 4.2310 | LR: 1.50e-04 | Grad: 0.85 | Conf: 0.452 | 12.50 step/s | ETA: 2.2h
+```
+
+### Recommended presets by GPU count
+
+| GPUs | VRAM per GPU | Preset | Effective Batch |
+|------|-------------|--------|-----------------|
+| 2 | 16 GB | `t4` | 16 (8 × 2 accum) |
+| 4 | 16 GB | `base` | 32 (8 × 4 accum) |
+| 8 | 80 GB | `large` | 64 (2 × 16 accum) |
+| 8 | 16 GB | `medium` | 32 (4 × 8 accum) |
+
+---
+
 ## Configuration
 
 ### Model Presets
@@ -513,6 +558,8 @@ aci-train --preset tiny --start-stage 1 --device cpu --steps 100
 | `--device` | str | `cuda` | `cuda`, `cpu`, or `tpu` |
 | `--tpu-cores` | int | None | TPU cores to use |
 | `--tokenizer` | str | `gpt2` | Tokenizer name |
+| `--ddp` | flag | false | Enable DDP multi-GPU training (use with torchrun) |
+| `--local-rank` | int | -1 | Local rank for DDP (set automatically by torchrun) |
 
 ### `aci-infer` — Inference
 

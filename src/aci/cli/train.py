@@ -13,6 +13,7 @@ Downloads datasets, processes them, and trains stage by stage.
 """
 import argparse
 import sys
+import os
 
 import torch
 from aci.model import ACIModel, ACIConfig, get_config, get_t4_config
@@ -52,6 +53,14 @@ def parse_args():
         "--tokenizer", type=str, default="gpt2",
         help="Tokenizer name",
     )
+    parser.add_argument(
+        "--ddp", action="store_true",
+        help="Enable DistributedDataParallel (multi-GPU). Use with torchrun.",
+    )
+    parser.add_argument(
+        "--local-rank", type=int, default=-1,
+        help="Local rank for DDP (set automatically by torchrun)",
+    )
     return parser.parse_args()
 
 
@@ -71,6 +80,23 @@ def main():
 
     model_config.device = args.device
     model_config.curriculum_stage = args.start_stage
+    model_config.ddp = args.ddp
+    model_config.local_rank = args.local_rank
+
+    # Read LOCAL_RANK from environment (set by torchrun)
+    if args.local_rank == -1:
+        env_local_rank = os.environ.get("LOCAL_RANK")
+        if env_local_rank is not None:
+            model_config.local_rank = int(env_local_rank)
+            model_config.ddp = True
+
+    # For DDP, assign specific GPU per process
+    if model_config.ddp and model_config.local_rank >= 0:
+        model_config.device = f"cuda:{model_config.local_rank}"
+        import os as _os
+        _os.environ["CUDA_VISIBLE_DEVICES"] = str(model_config.local_rank)
+        torch.cuda.set_device(model_config.local_rank)
+        print(f"DDP: rank={model_config.local_rank}, device={model_config.device}")
 
     # TPU setup
     if args.device == "tpu":
